@@ -1,6 +1,8 @@
-import pgzrun
-import random
 import math
+import random
+import sys
+
+import pgzrun
 from pygame import Rect
 
 WIDTH = 800
@@ -57,9 +59,20 @@ class Enemy:
     def draw(self):
         self.actor.draw()
 
+SAFE_DISTANCE = 150
+
+
+def random_point_far_from_hero():
+    while True:
+        x = random.randint(50, WIDTH - 50)
+        y = random.randint(50, HEIGHT - 50)
+        if math.hypot(x - hero.x, y - hero.y) >= SAFE_DISTANCE:
+            return x, y
+
+
 def create_game_objects():
     global enemies, coins
-    enemies = [Enemy(random.randint(50, WIDTH - 50), random.randint(50, HEIGHT - 50)) for _ in range(10)]
+    enemies = [Enemy(*random_point_far_from_hero()) for _ in range(10)]
     coins = [Actor('coin', (random.randint(100, WIDTH-100), random.randint(100, HEIGHT-100))) for _ in range(3)]
 
 def create_menu_buttons():
@@ -86,21 +99,23 @@ def create_menu_buttons():
 def draw():
     screen.clear()
     if game_state == "menu":
-        screen.draw.text("Colete as moedas e chegue ao espaço verde para alcançar a glória! Evite os demônios que vagam pelo céu!", center=(WIDTH // 2, 100), fontsize=23, color="white")
+        screen.draw.text("Colete as 3 moedas e chegue à área verde.", center=(WIDTH // 2, 90), fontsize=32, color="white")
+        screen.draw.text("Desvie dos demônios que voam pelo céu. Setas para mover.", center=(WIDTH // 2, 130), fontsize=24, color="lightgray")
         for btn in menu_buttons:
             screen.draw.filled_rect(btn['rect'], color="white")
             text = "Música: ON" if btn['action'] == 'music' and music_on else "Música: OFF" if btn['action'] == 'music' else "Iniciar" if btn['action'] == 'start' else "Sair"
             screen.draw.text(text, center=(btn['rect'].x + btn['rect'].width//2, btn['rect'].y + btn['rect'].height//2), fontsize=30, color=(50, 50, 50))
 
     elif game_state == "playing":
-        screen.fill((100, 150, 200))  #blue
+        screen.fill((100, 150, 200))
         screen.draw.filled_rect(Rect((int(WIDTH*0.5), HEIGHT - 50), (int(WIDTH*0.5), 50)), "darkgreen")        
         hero.draw()
         for coin in coins:
             coin.draw()
         for enemy in enemies:
             enemy.draw()
-            screen.draw.text(f'Life: {hero.life}  Coins: {len(coins)}/3', (10, 10), fontsize=30, color="white")
+        screen.draw.text(f'Vidas: {hero.life}   Moedas: {3 - len(coins)}/3', (10, 10), fontsize=30, color="white")
+        screen.draw.text('Chegada', center=(int(WIDTH * 0.75), HEIGHT - 25), fontsize=26, color="white")
     elif game_state == "lose":
         screen.draw.text("Você perdeu!", center=(WIDTH // 2, HEIGHT // 2), fontsize=50, color="red")
         screen.draw.text("Pressione Space para voltar ao menu inicial",center=(WIDTH // 2, 50 + HEIGHT // 2), fontsize=25, color="red")
@@ -115,6 +130,8 @@ def on_mouse_down(pos):
             if btn['rect'].collidepoint(pos):
                 if btn['action'] == 'start':
                     game_state = "playing"
+                    hero.life = 2
+                    hero.pos = (50, 50)
                     create_game_objects()
                 elif btn['action'] == 'music':
                     music_on = not music_on
@@ -123,7 +140,7 @@ def on_mouse_down(pos):
                     else:
                         music.pause()
                 elif btn['action'] == 'quit':
-                    exit()
+                    sys.exit()
 
 def update():
     global hero
@@ -174,17 +191,14 @@ def on_key_down(key):
     if key == keys.SPACE:
         if game_state in ("lose", "win"):
             game_state = "menu"
-            hero.life = 2  
-            hero.pos = (50, 50) 
-            create_game_objects()  
+            hero.life = 2
+            hero.pos = (50, 50)
             
 def check_collisions():
     global enemies, hero
     collision_radius = 35 
             
-    #tactic to improve collisions
     for enemy in enemies[:]:
-        #calculate distances between centers
         dx = hero.x - enemy.actor.x
         dy = hero.y - enemy.actor.y
         distance = math.hypot(dx, dy)
